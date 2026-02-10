@@ -524,6 +524,28 @@
 
   .images-grid {
     grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+  }
+
+  .upload-options {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    width: 100%;
+  }
+
+  .upload-box {
+    width: 100%;
+    min-height: 120px;
+    padding: 0.75rem;
+  }
+
+  .upload-box svg {
+    width: 40px;
+    height: 40px;
+  }
+
+  .upload-box span {
+    font-size: 0.8rem;
   }
 
   .colors-palette {
