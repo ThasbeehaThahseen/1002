@@ -130,8 +130,8 @@ export const EditProductPage = () => {
     }
   };
 
-  // Helper function to compress image with more aggressive compression for camera captures
-  const compressImage = (file, maxWidth = 1280, quality = 0.6) => {
+  // Helper function to compress image - VERY aggressive for mobile camera captures
+  const compressImage = (file, maxWidth = 800, quality = 0.4) => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.readAsDataURL(file);
@@ -143,10 +143,15 @@ export const EditProductPage = () => {
           let width = img.width;
           let height = img.height;
 
-          // Calculate new dimensions - more aggressive for mobile
-          if (width > maxWidth) {
-            height = (height * maxWidth) / width;
-            width = maxWidth;
+          // Calculate new dimensions - very aggressive for mobile
+          if (width > maxWidth || height > maxWidth) {
+            if (width > height) {
+              height = (height * maxWidth) / width;
+              width = maxWidth;
+            } else {
+              width = (width * maxWidth) / height;
+              height = maxWidth;
+            }
           }
 
           canvas.width = width;
@@ -155,12 +160,13 @@ export const EditProductPage = () => {
           const ctx = canvas.getContext('2d');
           // Use better image smoothing
           ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
+          ctx.imageSmoothingQuality = 'medium';
           ctx.drawImage(img, 0, 0, width, height);
 
           canvas.toBlob(
             (blob) => {
               if (blob) {
+                console.log(`Compressed ${file.name}: ${(file.size / 1024).toFixed(2)}KB -> ${(blob.size / 1024).toFixed(2)}KB`);
                 resolve(new File([blob], file.name, {
                   type: 'image/jpeg',
                   lastModified: Date.now(),
@@ -290,21 +296,33 @@ export const EditProductPage = () => {
 
   const handleCameraCapture = async (e) => {
     const files = Array.from(e.target.files);
+    
+    // Don't proceed if no files selected
+    if (files.length === 0) {
+      e.target.value = '';
+      return;
+    }
+    
     if (formData.images.length + files.length > 10) {
       toast({
         title: 'Too many images',
         description: 'You can upload maximum 10 images',
         variant: 'destructive'
       });
+      e.target.value = '';
       return;
     }
 
     try {
       const uploadedImages = [];
+      let compressionFailed = false;
+      
       for (const file of files) {
         try {
-          // Compress the image more aggressively for camera captures
-          const compressedFile = await compressImage(file, 1280, 0.6);
+          console.log(`Original file size: ${(file.size / 1024).toFixed(2)}KB`);
+          
+          // Very aggressive compression for camera captures (800px, quality 0.4)
+          const compressedFile = await compressImage(file, 800, 0.4);
           
           const formDataUpload = new FormData();
           formDataUpload.append('file', compressedFile);
@@ -323,11 +341,7 @@ export const EditProductPage = () => {
           });
         } catch (compressionError) {
           console.error('Error compressing/uploading image:', compressionError);
-          toast({
-            title: 'Warning',
-            description: `Failed to process one image. Continuing with others.`,
-            variant: 'destructive'
-          });
+          compressionFailed = true;
         }
       }
 
@@ -339,29 +353,58 @@ export const EditProductPage = () => {
 
         toast({
           title: 'Success',
-          description: `${uploadedImages.length} image(s) captured successfully`
+          description: `${uploadedImages.length} photo(s) captured and uploaded successfully`
+        });
+      } else if (compressionFailed) {
+        toast({
+          title: 'Memory Error',
+          description: 'Camera photo is too large. Please use "Choose from Gallery" option instead, or take a lower resolution photo.',
+          variant: 'destructive'
         });
       }
     } catch (error) {
       console.error('Error in camera capture:', error);
       toast({
-        title: 'Error',
-        description: 'Failed to capture images. Please try using gallery upload instead.',
+        title: 'Camera Error',
+        description: 'Unable to process camera photo due to memory constraints. Please use "Choose from Gallery" instead.',
         variant: 'destructive'
       });
     }
     
-    // Clear the input to allow selecting the same file again
+    // Always clear the input to prevent issues
     e.target.value = '';
   };
 
   const removeImage = (index) => {
-    const newImages = formData.images.filter((_, i) => i !== index);
-    // If removing the primary image, make the first one primary
-    if (formData.images[index].is_primary && newImages.length > 0) {
-      newImages[0].is_primary = true;
-    }
-    setFormData({ ...formData, images: newImages });
+    setFormData(prevFormData => {
+      const newImages = prevFormData.images.filter((_, i) => i !== index);
+      // If removing the primary image, make the first one primary
+      if (prevFormData.images[index].is_primary && newImages.length > 0) {
+        newImages[0].is_primary = true;
+      }
+      
+      // Also update imageColors and imageSizes arrays to remove references to this image
+      const newImageColors = prevFormData.imageColors
+        .filter(ic => ic.imageIndex !== index)
+        .map(ic => ({
+          ...ic,
+          imageIndex: ic.imageIndex > index ? ic.imageIndex - 1 : ic.imageIndex
+        }));
+      
+      const newImageSizes = prevFormData.imageSizes
+        .filter(is => is.imageIndex !== index)
+        .map(is => ({
+          ...is,
+          imageIndex: is.imageIndex > index ? is.imageIndex - 1 : is.imageIndex
+        }));
+      
+      return {
+        ...prevFormData,
+        images: newImages,
+        imageColors: newImageColors,
+        imageSizes: newImageSizes
+      };
+    });
   };
 
   const makePrimaryImage = (index) => {
