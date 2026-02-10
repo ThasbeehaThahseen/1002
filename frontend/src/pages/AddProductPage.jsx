@@ -208,10 +208,10 @@ export const AddProductPage = () => {
         });
       }
 
-      setFormData({
-        ...formData,
-        images: [...formData.images, ...uploadedImages]
-      });
+      setFormData(prevFormData => ({
+        ...prevFormData,
+        images: [...prevFormData.images, ...uploadedImages]
+      }));
 
       toast({
         title: 'Success',
@@ -225,6 +225,9 @@ export const AddProductPage = () => {
         variant: 'destructive'
       });
     }
+    
+    // Clear the input to allow selecting the same file again
+    e.target.value = '';
   };
 
   const handleCameraCapture = async (e) => {
