@@ -128,8 +128,8 @@ export const AddProductPage = () => {
     }
   };
 
-  // Helper function to compress image
-  const compressImage = (file, maxWidth = 1920, quality = 0.8) => {
+  // Helper function to compress image with more aggressive compression for camera captures
+  const compressImage = (file, maxWidth = 1280, quality = 0.6) => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.readAsDataURL(file);
@@ -141,7 +141,7 @@ export const AddProductPage = () => {
           let width = img.width;
           let height = img.height;
 
-          // Calculate new dimensions
+          // Calculate new dimensions - more aggressive for mobile
           if (width > maxWidth) {
             height = (height * maxWidth) / width;
             width = maxWidth;
@@ -151,22 +151,29 @@ export const AddProductPage = () => {
           canvas.height = height;
 
           const ctx = canvas.getContext('2d');
+          // Use better image smoothing
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(img, 0, 0, width, height);
 
           canvas.toBlob(
             (blob) => {
-              resolve(new File([blob], file.name, {
-                type: 'image/jpeg',
-                lastModified: Date.now(),
-              }));
+              if (blob) {
+                resolve(new File([blob], file.name, {
+                  type: 'image/jpeg',
+                  lastModified: Date.now(),
+                }));
+              } else {
+                reject(new Error('Failed to compress image'));
+              }
             },
             'image/jpeg',
             quality
           );
         };
-        img.onerror = reject;
+        img.onerror = () => reject(new Error('Failed to load image'));
       };
-      reader.onerror = reject;
+      reader.onerror = () => reject(new Error('Failed to read file'));
     });
   };
 
