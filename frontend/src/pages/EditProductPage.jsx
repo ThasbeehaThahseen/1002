@@ -302,43 +302,57 @@ export const EditProductPage = () => {
     try {
       const uploadedImages = [];
       for (const file of files) {
-        // Compress the image before uploading
-        const compressedFile = await compressImage(file, 1920, 0.7);
-        
-        const formDataUpload = new FormData();
-        formDataUpload.append('file', compressedFile);
+        try {
+          // Compress the image more aggressively for camera captures
+          const compressedFile = await compressImage(file, 1280, 0.6);
+          
+          const formDataUpload = new FormData();
+          formDataUpload.append('file', compressedFile);
 
-        const response = await axios.post(`${API}/upload-image`, formDataUpload, {
-          headers: { 
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'multipart/form-data'
-          }
-        });
+          const response = await axios.post(`${API}/upload-image`, formDataUpload, {
+            headers: { 
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'multipart/form-data'
+            }
+          });
 
-        uploadedImages.push({
-          url: response.data.image_url,
-          base64: response.data.image_base64,
-          is_primary: formData.images.length === 0 && uploadedImages.length === 0
-        });
+          uploadedImages.push({
+            url: response.data.image_url,
+            base64: response.data.image_base64,
+            is_primary: formData.images.length === 0 && uploadedImages.length === 0
+          });
+        } catch (compressionError) {
+          console.error('Error compressing/uploading image:', compressionError);
+          toast({
+            title: 'Warning',
+            description: `Failed to process one image. Continuing with others.`,
+            variant: 'destructive'
+          });
+        }
       }
 
-      setFormData({
-        ...formData,
-        images: [...formData.images, ...uploadedImages]
-      });
+      if (uploadedImages.length > 0) {
+        setFormData(prevFormData => ({
+          ...prevFormData,
+          images: [...prevFormData.images, ...uploadedImages]
+        }));
 
-      toast({
-        title: 'Success',
-        description: 'Images captured successfully'
-      });
+        toast({
+          title: 'Success',
+          description: `${uploadedImages.length} image(s) captured successfully`
+        });
+      }
     } catch (error) {
-      console.error('Error uploading images:', error);
+      console.error('Error in camera capture:', error);
       toast({
         title: 'Error',
-        description: 'Failed to upload images',
+        description: 'Failed to capture images. Please try using gallery upload instead.',
         variant: 'destructive'
       });
     }
+    
+    // Clear the input to allow selecting the same file again
+    e.target.value = '';
   };
 
   const removeImage = (index) => {
